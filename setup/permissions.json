@@ -250,6 +250,40 @@
           "ec2:ResourceTag/Lab": "pathnex-eks-datadog"
         }
       }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:ap-south-1:197627767980:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:InstanceType": "c7i-flex.large"
+        },
+        "ArnLike": {
+          "ec2:LaunchTemplate": "arn:aws:ec2:ap-south-1:197627767980:launch-template/*"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:ap-south-1:197627767980:launch-template/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Lab": "pathnex-eks-datadog"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:ap-south-1::image/*",
+        "arn:aws:ec2:ap-south-1:197627767980:volume/*",
+        "arn:aws:ec2:ap-south-1:197627767980:subnet/*",
+        "arn:aws:ec2:ap-south-1:197627767980:security-group/*",
+        "arn:aws:ec2:ap-south-1:197627767980:network-interface/*"
+      ]
     }
   ]
 }
