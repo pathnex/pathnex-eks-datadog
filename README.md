@@ -6,7 +6,7 @@ Build a training cluster, collect Kubernetes metrics, find an NGINX 404 in Datad
 
 Use Terraform 1.5+, AWS CLI v2, kubectl, Helm and Bash or Zsh. You need EKS, EC2 and IAM permissions, a default VPC with public subnets in two or more availability zones and a Datadog API key.
 
-Defaults in variables.tf select ap-south-1 and pathnex-datadog. Override them in terraform.tfvars if needed. Use a unique lowercase cluster name per student. EKS chooses its default Kubernetes version. The managed group requests one Spot node. The Kubernetes API allows public connections from all IPs and requires authentication. Narrow public_access_cidrs in eks.tf to your public IP range before applying if appropriate.
+Defaults in variables.tf select ap-south-1 and pathnex-datadog. Override them in terraform.tfvars if needed. Use a unique lowercase cluster name per student. EKS chooses its default Kubernetes version. The managed group requests one t3a.small Spot node with a 20 GiB encrypted gp3 root disk. The disk is deleted when the node terminates. EKS control plane charges continue while the cluster exists. The Kubernetes API allows public connections from all IPs and requires authentication. Narrow public_access_cidrs in eks.tf to your public IP range before applying if appropriate.
 
 ```sh
 aws sts get-caller-identity
@@ -74,15 +74,17 @@ In Datadog create a metric monitor using the query below. Select a one-minute ev
 avg(last_1m):avg:kubernetes.cpu.usage.total{kube_namespace:monitoring-lab,kube_container_name:cpu-stress} > 250000000
 ```
 
-The threshold represents 0.25 CPU in nanocores. Add a cluster filter if students share a Datadog organization. Start both jobs and sample usage after about a minute.
+The threshold represents 0.25 CPU in nanocores. Add a cluster filter if students share a Datadog organization. Run one job at a time to conserve memory on the 2 GiB node. Sample usage after about a minute.
 
 ```sh
-kubectl apply -f cpu-stress.yaml -f memory-stress.yaml
+kubectl apply -f cpu-stress.yaml
 kubectl -n monitoring-lab get jobs
 kubectl -n monitoring-lab top pods
 ```
 
-Expect close to 500m CPU for cpu-stress and at least 384 MiB for memory-stress. Graph the CPU metric and kubernetes.memory.working_set in Metrics Explorer filtered by kube_namespace:monitoring-lab. Check alert history as the jobs run for five minutes and then stop reporting. To repeat, delete both jobs before applying again.
+After the CPU job finishes, run `kubectl apply -f memory-stress.yaml` and repeat the usage check. If pods stay Pending, check pod events for insufficient resources and use t3a.medium if needed.
+
+Expect close to 500m CPU for cpu-stress and at least 128 MiB for memory-stress. Graph the CPU metric and kubernetes.memory.working_set in Metrics Explorer filtered by kube_namespace:monitoring-lab. Check alert history as the jobs run for five minutes and then stop reporting. To repeat, delete both jobs before applying again.
 
 ## 5. Clean up
 

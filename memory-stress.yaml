@@ -13,7 +13,7 @@ spec:
       containers:
         - name: memory-stress
           image: python:3.13-alpine
-          command: ["python", "-c", "import time; data = bytearray(384 * 1024 * 1024); time.sleep(300)"]
+          command: ["python", "-c", "import time; data = bytearray(128 * 1024 * 1024); time.sleep(300)"]
           resources:
-            requests: {cpu: 100m, memory: 448Mi}
-            limits: {cpu: 500m, memory: 512Mi}
+            requests: {cpu: 100m, memory: 160Mi}
+            limits: {cpu: 500m, memory: 192Mi}

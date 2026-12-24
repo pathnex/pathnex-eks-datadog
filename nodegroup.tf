@@ -1,3 +1,17 @@
+resource "aws_launch_template" "worker" {
+  name_prefix = "${var.cluster_name}-worker-"
+
+  block_device_mappings {
+    device_name = "/dev/xvda"
+    ebs {
+      volume_type           = "gp3"
+      volume_size           = 20
+      delete_on_termination = true
+      encrypted             = true
+    }
+  }
+}
+
 resource "aws_eks_node_group" "pathnex-NG" {
   cluster_name    = aws_eks_cluster.pathnex.name
   node_group_name = "pathnex-ng"
@@ -8,13 +22,17 @@ resource "aws_eks_node_group" "pathnex-NG" {
 
   ami_type       = "AL2023_x86_64_STANDARD"
   capacity_type  = "SPOT"
-  instance_types = ["m5.large", "m6i.large", "m6a.large"]
-  disk_size      = 20
+  instance_types = ["t3a.small"]
+
+  launch_template {
+    id      = aws_launch_template.worker.id
+    version = tostring(aws_launch_template.worker.latest_version)
+  }
 
   scaling_config {
     desired_size = 1
     min_size     = 1
-    max_size     = 2
+    max_size     = 1
   }
 
   update_config {
