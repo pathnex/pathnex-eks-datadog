@@ -31,7 +31,7 @@ jobs:
       key: ${{ steps.plan.outputs.key }}
       checksum: ${{ steps.plan.outputs.checksum }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/terraform
       - id: plan
         run: bash ci/plan.sh
@@ -42,7 +42,7 @@ jobs:
     environment: ${{ inputs.operation }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/terraform
         with:
           plan_key: ${{ needs.plan.outputs.key }}

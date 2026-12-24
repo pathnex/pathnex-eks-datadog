@@ -11,14 +11,14 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: aws-actions/configure-aws-credentials@v4
+    - uses: aws-actions/configure-aws-credentials@v6
       with:
         role-to-assume: ${{ env.AWS_ROLE_ARN }}
         aws-region: ap-south-1
-    - uses: azure/setup-helm@v4
+    - uses: azure/setup-helm@v5
       with:
         version: v3.17.3
-    - uses: azure/setup-kubectl@v4
+    - uses: azure/setup-kubectl@v5
       with:
         version: v1.35.0
     - id: connect

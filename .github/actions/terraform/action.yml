@@ -10,7 +10,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: aws-actions/configure-aws-credentials@v4
+    - uses: aws-actions/configure-aws-credentials@v6
       with:
         role-to-assume: ${{ env.AWS_ROLE_ARN }}
         aws-region: ${{ env.AWS_REGION }}
@@ -24,7 +24,7 @@ runs:
         aws s3 cp "s3://$TF_STATE_BUCKET/$KEY" plan.tar.gz --only-show-errors
         echo "$CHECKSUM  plan.tar.gz" | sha256sum --check -
         tar -xzf plan.tar.gz -C "terraform/$COMPONENT"
-    - uses: hashicorp/setup-terraform@v3
+    - uses: hashicorp/setup-terraform@v4
       with:
         terraform_version: 1.13.5
         terraform_wrapper: false

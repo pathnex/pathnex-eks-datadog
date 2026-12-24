@@ -26,7 +26,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/kube
       - run: |
           aws sts get-caller-identity
@@ -41,7 +41,7 @@ jobs:
     environment: apply
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/kube
       - env:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
@@ -50,7 +50,7 @@ jobs:
     needs: install
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/kube
       - run: |
           kubectl -n datadog rollout status daemonset/datadog --timeout=5m
@@ -63,6 +63,6 @@ jobs:
     environment: destroy
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ./.github/actions/kube
       - run: bash ci/remove-datadog.sh
