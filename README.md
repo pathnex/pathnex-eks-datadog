@@ -28,7 +28,7 @@ curl -fsSL https://api.github.com/repos/OWNER/REPO |
 | Variable | LAB_VIEWER_ARN | Optional existing IAM user or role ARN for read-only Kubernetes access. Leave blank or use a different principal from AWS_ROLE_ARN. |
 | Variable | PATHNEX_APP_SOURCE_CIDR | Optional allowed IPv4 network for TCP 30081 |
 | Secret | DD_API_KEY | Datadog organization API key |
-| Variable | DD_SITE | Site domain without https://, such as datadoghq.eu or us5.datadoghq.com. Defaults to datadoghq.com for US1. |
+| Variable | DD_SITE | Site domain without https://, such as uk1.datadoghq.com (UK1), datadoghq.eu or us5.datadoghq.com. Defaults to datadoghq.com for US1. |
 | Secret | PATHNEX_REGISTRY_USER | GitHub username with package read access |
 | Secret | PATHNEX_REGISTRY_TOKEN | Classic PAT with read:packages for Kubernetes pulls |
 

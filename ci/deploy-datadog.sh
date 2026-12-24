@@ -2,7 +2,7 @@
 set -euo pipefail
 : "${DD_API_KEY:?Set DD_API_KEY}"
 case "$DD_SITE" in
-  datadoghq.com|datadoghq.eu|us3.datadoghq.com|us5.datadoghq.com|ap1.datadoghq.com|ap2.datadoghq.com|ddog-gov.com) ;;
+  datadoghq.com|datadoghq.eu|us3.datadoghq.com|us5.datadoghq.com|ap1.datadoghq.com|ap2.datadoghq.com|uk1.datadoghq.com|ddog-gov.com) ;;
   *) echo "Unsupported DD_SITE" >&2; exit 1 ;;
 esac
 printf 'DD-API-KEY: %s\n' "$DD_API_KEY" |
