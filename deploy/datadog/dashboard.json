@@ -1,0 +1,749 @@
+{
+  "title": "Pathnex | Kubernetes on EKS",
+  "description": "Pathnex EKS teaching dashboard • managed by pathnex-eks-datadog. Select a namespace to inspect workloads. Node count covers the cluster. The final section always follows the Pathnex lab.",
+  "layout_type": "ordered",
+  "reflow_type": "fixed",
+  "template_variables": [
+    {
+      "name": "cluster",
+      "prefix": "kube_cluster_name",
+      "default": "pathnex-eks-datadog"
+    },
+    {
+      "name": "namespace",
+      "prefix": "kube_namespace",
+      "default": "*"
+    }
+  ],
+  "widgets": [
+    {
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 1
+      },
+      "definition": {
+        "type": "note",
+        "content": "**01   /   Cluster health     ·     Select a namespace to narrow the workload panels**",
+        "background_color": "blue",
+        "font_size": "16",
+        "text_align": "left",
+        "vertical_align": "center",
+        "show_tick": false
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 1,
+        "width": 3,
+        "height": 2
+      },
+      "definition": {
+        "type": "query_value",
+        "title": "Nodes in cluster",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.node.count{$cluster}",
+                "aggregator": "last"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "autoscale": true,
+        "precision": 0
+      }
+    },
+    {
+      "layout": {
+        "x": 3,
+        "y": 1,
+        "width": 3,
+        "height": 2
+      },
+      "definition": {
+        "type": "query_value",
+        "title": "Pods",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.pod.count{$cluster,$namespace}",
+                "aggregator": "last"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "autoscale": true,
+        "precision": 0
+      }
+    },
+    {
+      "layout": {
+        "x": 6,
+        "y": 1,
+        "width": 3,
+        "height": 2
+      },
+      "definition": {
+        "type": "query_value",
+        "title": "Running containers",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.container.running{$cluster,$namespace}",
+                "aggregator": "last"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "autoscale": true,
+        "precision": 0
+      }
+    },
+    {
+      "layout": {
+        "x": 9,
+        "y": 1,
+        "width": 3,
+        "height": 2
+      },
+      "definition": {
+        "type": "query_value",
+        "title": "Restarts · current pods",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.container.restarts{$cluster,$namespace}",
+                "aggregator": "last"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "scalar",
+            "conditional_formats": [
+              {
+                "comparator": ">",
+                "value": 0,
+                "palette": "white_on_yellow"
+              },
+              {
+                "comparator": "=",
+                "value": 0,
+                "palette": "white_on_green"
+              }
+            ]
+          }
+        ],
+        "autoscale": true,
+        "precision": 0
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 3,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "Deployment replicas · desired vs available",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.deployment.replicas_desired{$cluster,$namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "Desired"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          },
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.deployment.replicas_available{$cluster,$namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "Available"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "warm",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 6,
+        "y": 3,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "Restarts by pod · cumulative counters",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.container.restarts{$cluster,$namespace} by {pod_name}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 6,
+        "width": 12,
+        "height": 1
+      },
+      "definition": {
+        "type": "note",
+        "content": "**02   /   Resource usage     ·     Compare namespaces, then identify busy containers**",
+        "background_color": "purple",
+        "font_size": "16",
+        "text_align": "left",
+        "vertical_align": "center",
+        "show_tick": false
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 7,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "CPU by namespace",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.cpu.usage.total{$cluster,$namespace} by {kube_namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "area",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 10,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "toplist",
+        "title": "CPU · top 8 containers by average usage",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.cpu.usage.total{$cluster,$namespace} by {kube_container_name}",
+                "aggregator": "avg"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "scalar",
+            "sort": {
+              "count": 8,
+              "order_by": [
+                {
+                  "type": "formula",
+                  "index": 0,
+                  "order": "desc"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "layout": {
+        "x": 6,
+        "y": 7,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "Memory by namespace",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.memory.usage{$cluster,$namespace} by {kube_namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "area",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 6,
+        "y": 10,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "toplist",
+        "title": "Memory · top 8 containers by average usage",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.memory.usage{$cluster,$namespace} by {kube_container_name}",
+                "aggregator": "avg"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "scalar",
+            "sort": {
+              "count": 8,
+              "order_by": [
+                {
+                  "type": "formula",
+                  "index": 0,
+                  "order": "desc"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "Network throughput",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.network.rx_bytes{$cluster,$namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "Received"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          },
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.network.tx_bytes{$cluster,$namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "Sent"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "warm",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 6,
+        "y": 13,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "Pods by namespace",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes_state.pod.count{$cluster,$namespace} by {kube_namespace}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "bars",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 16,
+        "width": 12,
+        "height": 1
+      },
+      "definition": {
+        "type": "note",
+        "content": "**03   /   Pathnex classroom     ·     Fixed namespace: pathnex     ·     Run logs, cpu or memory in GitHub Actions**",
+        "background_color": "green",
+        "font_size": "16",
+        "text_align": "left",
+        "vertical_align": "center",
+        "show_tick": false
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 17,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "CPU · API baseline and five-minute job",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.cpu.usage.total{$cluster,kube_namespace:pathnex,kube_container_name:pathnex}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "pathnex"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          },
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.cpu.usage.total{$cluster,kube_namespace:pathnex,kube_container_name:cpu-stress}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "cpu-stress"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "warm",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 6,
+        "y": 17,
+        "width": 6,
+        "height": 3
+      },
+      "definition": {
+        "type": "timeseries",
+        "title": "Memory · API baseline and five-minute job",
+        "requests": [
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.memory.usage{$cluster,kube_namespace:pathnex,kube_container_name:pathnex}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "pathnex"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "dog_classic",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          },
+          {
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:kubernetes.memory.usage{$cluster,kube_namespace:pathnex,kube_container_name:memory-stress}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q1",
+                "alias": "memory-stress"
+              }
+            ],
+            "response_format": "timeseries",
+            "display_type": "line",
+            "style": {
+              "palette": "warm",
+              "line_type": "solid",
+              "line_width": "normal"
+            }
+          }
+        ],
+        "show_legend": true,
+        "legend_layout": "auto",
+        "yaxis": {
+          "min": "0",
+          "scale": "linear"
+        }
+      }
+    },
+    {
+      "layout": {
+        "x": 0,
+        "y": 20,
+        "width": 12,
+        "height": 4
+      },
+      "definition": {
+        "type": "list_stream",
+        "title": "API request log · compare successful requests with /class-missing (404)",
+        "requests": [
+          {
+            "response_format": "event_list",
+            "query": {
+              "data_source": "logs_stream",
+              "query_string": "kube_cluster_name:$cluster.value kube_namespace:pathnex kube_container_name:pathnex (\"class-missing\" OR \"GET / HTTP\")",
+              "indexes": [
+                "*"
+              ],
+              "sort": {
+                "column": "timestamp",
+                "order": "desc"
+              }
+            },
+            "columns": [
+              {
+                "field": "timestamp",
+                "width": "auto"
+              },
+              {
+                "field": "content",
+                "width": "auto"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

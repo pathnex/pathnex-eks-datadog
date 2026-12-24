@@ -44,6 +44,17 @@ The EKS API accepts authenticated connections over a public endpoint to support 
 
 Pushes do not deploy infrastructure. Pull requests run checks. If Spot capacity is unavailable, review available instance types in terraform/nodes/main.tf. A change to instance types can replace the worker.
 
+## Kubernetes dashboard
+
+[Pathnex | Kubernetes on EKS](deploy/datadog/dashboard.json) contains 15 data widgets. Choose one publishing method.
+
+- **Import in UK1** — Open [Dashboards](https://uk1.datadoghq.com/dashboard/lists), create an empty dashboard, then select **Settings → Import dashboard JSON** and upload the file. Import replaces the selected dashboard's contents.
+- **GitHub Actions** — Set DD_SITE to `uk1.datadoghq.com` and add DD_APP_KEY as an Actions secret alongside DD_API_KEY. Use an application key with dashboard read/write access. Run **Publish Kubernetes dashboard** on protected main and approve apply. Leave the ID empty once to create the dashboard. Save the link and ID from the job summary. Supply that ID on future runs to replace the managed dashboard with the repository version. Blank IDs create another copy. This workflow does not touch AWS.
+
+Start with the last hour and all namespaces. Compare the cluster node count with desired and available replicas. Select `pathnex` in the namespace filter to isolate app usage. The final row always follows the pathnex namespace on the selected cluster. Run the exercises below and compare the API baseline with each stress job. Job series are absent until the jobs run. Restarts are cumulative per current pod, not a count of new incidents. The request list needs indexed container logs. Check Logs Explorer for `kube_namespace:pathnex` if it is empty.
+
+The dashboard remains after cluster teardown. Delete it separately in Datadog if no longer needed.
+
 ## 3. Run the classroom exercises
 
 Open **Actions → Datadog classroom exercises** on main. Choose one exercise at a time and approve the apply environment. Show the class the baseline before each run.

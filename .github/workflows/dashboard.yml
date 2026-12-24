@@ -1,0 +1,27 @@
+name: Publish Kubernetes dashboard
+on:
+  workflow_dispatch:
+    inputs:
+      dashboard_id:
+        description: Leave blank to create a dashboard or enter the existing Pathnex dashboard ID to update it
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pathnex-datadog-dashboard
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    environment: apply
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Publish to Datadog
+        env:
+          DD_SITE: ${{ vars.DD_SITE || 'uk1.datadoghq.com' }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
+          DASHBOARD_ID: ${{ inputs.dashboard_id }}
+        run: bash ci/dashboard.sh
