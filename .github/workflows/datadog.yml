@@ -56,7 +56,7 @@ jobs:
           kubectl -n datadog rollout status daemonset/datadog --timeout=5m
           kubectl -n datadog rollout status deployment/datadog-cluster-agent --timeout=5m
           kubectl -n datadog exec daemonset/datadog -c agent -- agent health
-          kubectl get --raw '/api/v1/namespaces/pathnex/services/http:pathnex:http/proxy/readyz' | jq -e '.status == "ok"'
+          bash ci/smoke.sh
   remove:
     needs: check
     if: inputs.operation == 'remove'
