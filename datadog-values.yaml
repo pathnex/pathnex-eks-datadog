@@ -1,0 +1,11 @@
+datadog:
+  apiKeyExistingSecret: datadog-secret
+  tags:
+    - env:training
+  logs:
+    enabled: true
+    containerCollectAll: false
+  kubeStateMetricsCore:
+    enabled: true
+clusterAgent:
+  enabled: true
