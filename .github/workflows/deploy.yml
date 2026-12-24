@@ -220,6 +220,16 @@ jobs:
         id: kube
       - name: Verify cluster
         run: |
+          # EKS access changes may take a short time to propagate.
+          aws sts get-caller-identity --query Arn --output text
+          for attempt in {1..12}; do
+            if kubectl get nodes --request-timeout=10s -o name; then break; fi
+            if [[ "$attempt" == 12 ]]; then
+              echo "::error::Check the EKS access entry for AWS_ROLE_ARN and its cluster access policy."
+              exit 1
+            fi
+            sleep 5
+          done
           kubectl wait --for=condition=Ready nodes --all --timeout=5m
           kubectl get nodes
 

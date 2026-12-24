@@ -18,6 +18,7 @@ env:
   TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
   TF_IN_AUTOMATION: 'true'
   TF_INPUT: 'false'
+  TF_VAR_deployment_role_arn: ${{ vars.AWS_ROLE_ARN }}
   TF_VAR_viewer_arn: ${{ vars.LAB_VIEWER_ARN }}
   COMPONENT: ${{ inputs.component }}
   OPERATION: ${{ inputs.operation }}

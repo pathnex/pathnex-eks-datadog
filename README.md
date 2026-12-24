@@ -12,7 +12,7 @@ The S3 bucket and AWS OIDC provider can be reused. Create a dedicated role for t
 2. Under **Settings → Environments**, create **apply** and **destroy**. Restrict both to branch `main` and configure required reviewers before granting AWS permissions. For a solo lab allow self-review. Without required reviewers GitHub can apply changes immediately.
 3. Create or reuse a private, versioned S3 bucket with public access blocked. Use a dedicated IAM role for this repository. Use the AWS IAM OIDC provider `token.actions.githubusercontent.com` with audience `sts.amazonaws.com`.
 4. Make local copies of [trust.json](setup/trust.json) and [permissions.json](setup/permissions.json) outside the repo. Replace `ACCOUNT_ID` with your AWS account number and `STATE_BUCKET` with the bucket name. Replace `REPOSITORY_SUBJECT` with your GitHub OIDC repository identifier. For immutable subjects use `OWNER@OWNER_ID/REPO@REPO_ID`. Legacy subjects use `OWNER/REPO`. Get the IDs for a public repository with the command below.
-5. In IAM create a role using the customized trust document as the custom trust policy. Review and attach the customized permissions document as an inline policy. It grants provisioning permissions to the trusted main branch as well as the approval environments. Protect main carefully. Use the same role for creation, deployment and cleanup so Kubernetes recognizes the cluster creator.
+5. In IAM create a role using the customized trust document as the custom trust policy. Review and attach the customized permissions document as an inline policy. It grants provisioning permissions to the trusted main branch as well as the approval environments. Protect main carefully. The access plan grants AWS_ROLE_ARN AmazonEKSClusterAdminPolicy on this lab cluster for Helm, CRDs and RBAC. Anyone who can assume that role gains cluster administration. Use a dedicated role for creation, deployment and cleanup.
 6. Set the following under **Settings → Secrets and variables → Actions**. Give the repository permission to publish GHCR packages. The workflow pushes via the built-in GitHub token.
 
 ```sh
@@ -25,7 +25,7 @@ curl -fsSL https://api.github.com/repos/OWNER/REPO |
 | Variable | AWS_ROLE_ARN | New GitHub Actions IAM role ARN |
 | Variable | TF_STATE_BUCKET | Private bucket name |
 | Variable | TF_STATE_REGION | Bucket region if different from ap-south-1 |
-| Variable | LAB_VIEWER_ARN | Optional existing IAM user or role ARN for read-only Kubernetes access. Omit the creator role here. |
+| Variable | LAB_VIEWER_ARN | Optional existing IAM user or role ARN for read-only Kubernetes access. Leave blank or use a different principal from AWS_ROLE_ARN. |
 | Variable | PATHNEX_APP_SOURCE_CIDR | Optional allowed IPv4 network for TCP 30081 |
 | Secret | DD_API_KEY | Datadog organization API key |
 | Variable | DD_SITE | Site domain without https://, such as datadoghq.eu or us5.datadoghq.com. Defaults to datadoghq.com for US1. |
