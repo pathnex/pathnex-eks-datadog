@@ -1,4 +1,4 @@
-name: Deploy the EKS lab
+name: Deploy the Datadog EKS lab
 on:
   pull_request:
   workflow_dispatch:
@@ -10,13 +10,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pathnex-stages-${{ github.ref }}
+  group: pathnex-datadog-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   AWS_REGION: ap-south-1
   AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-  EKS_CLUSTER_NAME: pathnex-eks-stages
+  EKS_CLUSTER_NAME: pathnex-eks-datadog
   PATHNEX_NAMESPACE: pathnex
   PATHNEX_APP_NODE_PORT: '30081'
 

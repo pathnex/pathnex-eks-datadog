@@ -26,5 +26,5 @@ variable "aws_region" {
 variable "cluster_name" {
   description = "Name of the EKS cluster."
   type        = string
-  default     = "pathnex-eks-stages"
+  default     = "pathnex-eks-datadog"
 }

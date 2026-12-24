@@ -1,25 +1,21 @@
-name: Destroy the EKS lab
+name: Destroy the Datadog EKS lab
 on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: Type pathnex-eks-stages to remove this lab
+        description: Type pathnex-eks-datadog to remove this lab
         required: true
         type: string
 permissions:
   contents: read
 concurrency:
-  group: pathnex-stages-${{ github.ref }}
+  group: pathnex-datadog-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   AWS_REGION: ap-south-1
   AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-  EKS_CLUSTER_NAME: pathnex-eks-stages
-  PATHNEX_NAMESPACE: pathnex
-  PATHNEX_MONITORING_NAMESPACE: pathnex-monitoring
-  PATHNEX_GRAFANA_NODE_PORT: '30080'
-  PATHNEX_APP_NODE_PORT: '30081'
+  EKS_CLUSTER_NAME: pathnex-eks-datadog
 
 jobs:
   confirm:
@@ -73,30 +69,10 @@ jobs:
         if: steps.kube.outputs.present == 'true'
         run: |
           bash ci/remove-datadog.sh
-          kubectl -n pathnex-monitoring delete svc pathnex-grafana-nodeport --ignore-not-found
-          helm uninstall grafana -n pathnex-monitoring --ignore-not-found --wait --timeout 10m
-
-  prometheus:
-    name: Remove pathnex-monitoring
-    needs: datadog
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/kube
-        id: kube
-        with:
-          cleanup: 'true'
-      - name: Remove pathnex-monitoring
-        if: steps.kube.outputs.present == 'true'
-        run: |
-          helm uninstall pathnex-monitoring -n pathnex-monitoring --ignore-not-found --wait --timeout 10m
 
   app:
     name: Remove pathnex
-    needs: prometheus
+    needs: datadog
     runs-on: ubuntu-24.04
     permissions:
       contents: read

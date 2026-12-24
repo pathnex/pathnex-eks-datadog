@@ -1,0 +1,49 @@
+name: Datadog classroom exercises
+on:
+  workflow_dispatch:
+    inputs:
+      exercise:
+        type: choice
+        options: [logs, cpu, memory]
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: pathnex-datadog-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  AWS_REGION: ap-south-1
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  EKS_CLUSTER_NAME: pathnex-eks-datadog
+jobs:
+  exercise:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    environment: apply
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+      - name: Generate telemetry
+        env:
+          EXERCISE: ${{ inputs.exercise }}
+        run: |
+          kubectl -n datadog rollout status daemonset/datadog --timeout=2m
+          case "$EXERCISE" in
+            logs)
+              bash ci/smoke.sh
+              kubectl -n pathnex exec deployment/pathnex -- python -c '
+          import http.client
+          c = http.client.HTTPConnection("localhost", 8080, timeout=5)
+          for path, expected in [("/", 200), ("/class-missing", 404)] * 5:
+              c.request("GET", path)
+              r = c.getresponse()
+              print(path, r.status, r.read())
+              assert r.status == expected'
+              ;;
+            cpu|memory)
+              kubectl create -f "$EXERCISE-stress.yaml"
+              kubectl -n pathnex wait --for=condition=complete "job/$EXERCISE-stress" --timeout=7m
+              ;;
+            *) exit 1 ;;
+          esac

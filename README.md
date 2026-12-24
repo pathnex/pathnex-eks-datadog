@@ -1,43 +1,14 @@
-# Pathnex EKS | Datadog with multistage GitHub Actions
+# Teach Datadog on Amazon EKS with GitHub Actions
 
-## Continue the existing lab
+Deploy a Python API, find a failed HTTP request in Datadog, and compare CPU and memory usage during controlled five-minute tests. All classroom exercises run from GitHub Actions.
 
-Use the existing **pathnex-eks-github-actions-multistage** GitHub repository. This version uses the same cluster (pathnex-eks-stages in Mumbai), role and five S3 state keys as the December 23 pipeline. Keep one repository in control of that state. The original [standalone lab](standalone/README.md) uses separate local state and creates a second cluster. Skip it for CI/CD.
+This independent lab creates **pathnex-eks-datadog** in Mumbai with one **t3a.small Spot** worker and a 20 GiB encrypted gp3 root disk. Use an AWS account with a default VPC and public subnets in at least two availability zones. Use one deployment per AWS account in this region. EKS, EC2, storage and Datadog ingestion can incur charges. A second running cluster adds separate costs.
 
-1. From the multistage checkout, push the prepared branch with `git push -u origin datadog-lab`. Open a pull request to protected main. Review the checks and merge. Pushes no longer provision infrastructure. The manual workflows appear on the default branch.
-2. In **Settings → Secrets and variables → Actions**, add a repository secret **DD_API_KEY** from Datadog Organization Settings → API Keys. Set repository variable **DD_SITE** to your site domain, for example `datadoghq.eu` or `us5.datadoghq.com`. US1 defaults to `datadoghq.com`. Keep the existing AWS, S3 and GHCR settings.
-3. Run **Actions → Datadog on existing EKS → Run workflow → main → check**. Verify the account, nodes and Pathnex rollout. If the AWS role cannot connect, check OIDC trust and cluster access before proceeding. If the cluster was destroyed, follow the full deployment section.
-4. For a running lab, choose **install** in the same workflow. Approve **apply**. This validates the API key, creates a Kubernetes Secret in the dedicated datadog namespace, installs the pinned Helm chart and checks both agents and the API. Reserve that namespace and release for this lab. It leaves Terraform, the worker, the API image and any existing Prometheus/Grafana releases unchanged. Check available capacity first. If the node is full, the Helm install may time out.
-5. Look for `kube_cluster_name:pathnex-eks-stages` in Datadog Kubernetes Explorer and `kube_namespace:pathnex` in Logs Explorer. Only the application namespace is selected for container logs. Allow several minutes for ingestion. Agent health alone does not confirm ingestion.
-6. To uninstall only Datadog, choose **remove** and approve **destroy**. The release and API key Secret are removed. The cluster keeps running and billing continues.
+The S3 bucket and AWS OIDC provider can be reused. Create a dedicated role for this GitHub repository. The five Terraform components use separate keys under `pathnex/datadog/state/`. Reviewed plans use `pathnex/datadog/plans/`. No other project needs changes. The optional standalone directory is a separate local exercise with its own infrastructure. Skip it during this class.
 
-## Full deployment after teardown or for a fresh lab
+## 1. Configure GitHub and AWS
 
-Review [permissions.json](setup/permissions.json) with your account and bucket substitutions. Update the existing GitHub IAM role for EC2 launch template permissions before provisioning. Keep yesterday's trust policy if using the same repository. Confirm branch protection and reviewers for apply and destroy.
-
-Run **Deploy the EKS lab → identity** on main, verify the account, then run **deploy**. Review and approve each changed plan. The pipeline runs Python tests, Terraform and Helm checks, advisory Trivy scans, Docker build and GHCR publish. It provisions IAM → cluster → nodes → add-ons → access, deploys the API by digest, installs Datadog and smoke tests the API on the cluster. API NodePort 30081 defaults to VPC access.
-
-The full path uses one t3a.small Spot node with an encrypted 20 GiB gp3 root volume, one API replica and a reduced add-on set. On an existing cluster this can replace the node group and remove add-ons, interrupting the API. Use the monitoring-only workflow for a running class. Avoid full deploy while the previous monitoring stack is installed. For a disposable reset, use the destroy workflow first only if you intend to delete the whole lab.
-
-## Optional load test
-
-With write access to the lab cluster, verify the context and run one job at a time. Each runs for five minutes. Compare CPU and memory in Kubernetes Explorer. The viewer role is read-only.
-
-```sh
-aws eks update-kubeconfig --region ap-south-1 --name pathnex-eks-stages
-kubectl config current-context
-kubectl apply -f cpu-stress.yaml
-kubectl -n pathnex wait --for=condition=complete job/cpu-stress --timeout=7m
-kubectl apply -f memory-stress.yaml
-```
-
-## Whole lab cleanup
-
-Run **Destroy the EKS lab** on protected main and type `pathnex-eks-stages`. This checks state ownership and ingress, removes Datadog, legacy monitoring releases and the API, then destroys the five components in reverse order. Approve only if the entire lab can be deleted. The bucket, saved plan archives, GHCR images and GitHub role remain.
-
-## First setup for a new GitHub repository only
-
-1. Create a new empty GitHub repository or fork this lab. Keep deployment credentials out of the source tree. Enable Actions and protect `main`. Restrict who can merge changes to code and workflows. On an unprotected branch only checks run.
+1. Create an empty **pathnex-eks-datadog** repository and push this checkout to its main branch. Keep deployment credentials out of the source tree. Enable Actions and protect `main`. Restrict who can merge changes to code and workflows. On an unprotected branch only checks run.
 2. Under **Settings → Environments**, create **apply** and **destroy**. Restrict both to branch `main` and configure required reviewers before granting AWS permissions. For a solo lab allow self-review. Without required reviewers GitHub can apply changes immediately.
 3. Create or reuse a private, versioned S3 bucket with public access blocked. Use a dedicated IAM role for this repository. Use the AWS IAM OIDC provider `token.actions.githubusercontent.com` with audience `sts.amazonaws.com`.
 4. Make local copies of [trust.json](setup/trust.json) and [permissions.json](setup/permissions.json) outside the repo. Replace `ACCOUNT_ID` with your AWS account number and `STATE_BUCKET` with the bucket name. Replace `REPOSITORY_SUBJECT` with your GitHub OIDC repository identifier. For immutable subjects use `OWNER@OWNER_ID/REPO@REPO_ID`. Legacy subjects use `OWNER/REPO`. Get the IDs for a public repository with the command below.
@@ -56,11 +27,48 @@ curl -fsSL https://api.github.com/repos/OWNER/REPO |
 | Variable | TF_STATE_REGION | Bucket region if different from ap-south-1 |
 | Variable | LAB_VIEWER_ARN | Optional existing IAM user or role ARN for read-only Kubernetes access. Omit the creator role here. |
 | Variable | PATHNEX_APP_SOURCE_CIDR | Optional allowed IPv4 network for TCP 30081 |
+| Secret | DD_API_KEY | Datadog organization API key |
+| Variable | DD_SITE | Site domain without https://, such as datadoghq.eu or us5.datadoghq.com. Defaults to datadoghq.com for US1. |
 | Secret | PATHNEX_REGISTRY_USER | GitHub username with package read access |
 | Secret | PATHNEX_REGISTRY_TOKEN | Classic PAT with read:packages for Kubernetes pulls |
 
 The EKS API accepts authenticated connections over a public endpoint to support GitHub-hosted runners. NodePort ingress defaults to the VPC CIDR. Keep HTTP access private. The app image is shared as a one-day GitHub artifact between build, scan and publish. Anyone with repository read access can read artifacts and logs. Never bake secrets into the image or print them in Terraform output.
 
+
+## 2. Deploy from protected main
+
+1. Open **Actions → Deploy the Datadog EKS lab → Run workflow**. Select **identity**. Check the AWS account and role in the output. If identity is skipped, confirm main is protected.
+2. Run **deploy**. Review checks, Docker build, advisory Trivy reports and GHCR publication. Approve each changed Terraform plan under **Review deployments → apply**. IAM, cluster, worker, add-ons and access run in order.
+3. Watch the API rollout, approve the Datadog installation and check Agent health and the API smoke test. The key is supplied through a Kubernetes Secret. The chart collects logs only from the pathnex namespace.
+4. Open Kubernetes Explorer in Datadog. Filter by `kube_cluster_name:pathnex-eks-datadog`. Locate the worker and the pathnex pod. Allow several minutes for ingestion. If data is absent, check DD_SITE and the API key. Use **Datadog on existing EKS → check** for pod status or **install** to retry on this lab cluster.
+
+Pushes do not deploy infrastructure. Pull requests run checks. If Spot capacity is unavailable, review available instance types in terraform/nodes/main.tf. A change to instance types can replace the worker.
+
+## 3. Run the classroom exercises
+
+Open **Actions → Datadog classroom exercises** on main. Choose one exercise at a time and approve the apply environment. Show the class the baseline before each run.
+
+| Exercise | What to demonstrate | Expected result |
+|---|---|---|
+| logs | In Logs Explorer search `kube_namespace:pathnex "class-missing"` and compare with the workflow output | Five 404 responses for /class-missing and five 200 responses for / |
+| cpu | In Metrics Explorer graph `kubernetes.cpu.usage.total` filtered by `kube_container_name:cpu-stress` | Usage approaches the 0.5 CPU limit for five minutes |
+| memory | Graph `kubernetes.memory.working_set` filtered by `kube_container_name:memory-stress` | The process holds about 128 MiB plus runtime overhead |
+
+Scope graphs to `kube_cluster_name:pathnex-eks-datadog`. Jobs are deleted five minutes after completion. Wait for deletion before repeating the same stress test.
+
+For an alert exercise, create a metric monitor before starting the CPU job. Set the threshold to 0.25 CPU (250 million nanocores), disable the full-window requirement and resolve on missing data. Leave notification recipients empty for practice.
+
+```text
+avg(last_1m):avg:kubernetes.cpu.usage.total{kube_cluster_name:pathnex-eks-datadog,kube_container_name:cpu-stress} > 250000000
+```
+
+Ask students to explain why the graph stops reporting when the job exits. Check the monitor history and delete the practice monitor afterward.
+
+## 4. Clean up
+
+**Datadog on existing EKS → remove** uninstalls the agents and deletes their API key Secret. The AWS cluster continues billing.
+
+To end the class, run **Destroy the Datadog EKS lab** on main, enter `pathnex-eks-datadog` and approve the destroy plans. Check the final cluster removal job. The S3 bucket and archived plans, GitHub IAM role, GHCR images and Datadog monitors remain.
 
 ## Local checks
 

@@ -16,10 +16,10 @@ permissions:
 env:
   AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
   AWS_REGION: ap-south-1
-  EKS_CLUSTER_NAME: pathnex-eks-stages
+  EKS_CLUSTER_NAME: pathnex-eks-datadog
   DD_SITE: ${{ vars.DD_SITE || 'datadoghq.com' }}
 concurrency:
-  group: ${{ github.workflow == 'Datadog on existing EKS' && 'pathnex-stages' || 'datadog-child' }}-${{ github.ref }}
+  group: ${{ github.workflow == 'Datadog on existing EKS' && 'pathnex-datadog' || 'datadog-child' }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   check:

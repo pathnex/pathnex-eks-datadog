@@ -1,4 +1,4 @@
-name: Initialize staging
+name: Initialize Datadog Terraform
 description: Authenticate with AWS and initialize the S3 backend
 inputs:
   plan_key:
@@ -32,4 +32,4 @@ runs:
       run: |
         terraform -chdir="terraform/$COMPONENT" init -backend-config="bucket=${TF_STATE_BUCKET:?}" \
           -backend-config="region=${TF_STATE_REGION:-$AWS_REGION}" \
-          -backend-config="key=pathnex/stages/state/$COMPONENT/terraform.tfstate"
+          -backend-config="key=pathnex/datadog/state/$COMPONENT/terraform.tfstate"

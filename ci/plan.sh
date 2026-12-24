@@ -15,7 +15,7 @@ case $status in
   2) ;;
   *) exit "$status" ;;
 esac
-key="pathnex/stages/plans/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$COMPONENT.tgz"
+key="pathnex/datadog/plans/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$COMPONENT.tgz"
 tar czf plan.tgz saved.tfplan .terraform.lock.hcl
 aws s3 cp plan.tgz "s3://$TF_STATE_BUCKET/$key" --only-show-errors
 {

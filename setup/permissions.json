@@ -35,7 +35,7 @@
       "Resource": "arn:aws:ec2:ap-south-1:ACCOUNT_ID:security-group/*",
       "Condition": {
         "StringEquals": {
-          "ec2:ResourceTag/aws:eks:cluster-name": "pathnex-eks-stages"
+          "ec2:ResourceTag/aws:eks:cluster-name": "pathnex-eks-datadog"
         }
       }
     },
@@ -91,11 +91,11 @@
         "eks:ListAssociatedAccessPolicies"
       ],
       "Resource": [
-        "arn:aws:eks:ap-south-1:ACCOUNT_ID:cluster/pathnex-eks-stages",
-        "arn:aws:eks:ap-south-1:ACCOUNT_ID:nodegroup/pathnex-eks-stages/*",
-        "arn:aws:eks:ap-south-1:ACCOUNT_ID:addon/pathnex-eks-stages/*",
-        "arn:aws:eks:ap-south-1:ACCOUNT_ID:podidentityassociation/pathnex-eks-stages/*",
-        "arn:aws:eks:ap-south-1:ACCOUNT_ID:access-entry/pathnex-eks-stages/*"
+        "arn:aws:eks:ap-south-1:ACCOUNT_ID:cluster/pathnex-eks-datadog",
+        "arn:aws:eks:ap-south-1:ACCOUNT_ID:nodegroup/pathnex-eks-datadog/*",
+        "arn:aws:eks:ap-south-1:ACCOUNT_ID:addon/pathnex-eks-datadog/*",
+        "arn:aws:eks:ap-south-1:ACCOUNT_ID:podidentityassociation/pathnex-eks-datadog/*",
+        "arn:aws:eks:ap-south-1:ACCOUNT_ID:access-entry/pathnex-eks-datadog/*"
       ]
     },
     {
@@ -114,9 +114,9 @@
         "iam:PassRole"
       ],
       "Resource": [
-        "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-stages-cluster-role",
-        "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-stages-node-role",
-        "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-stages-ebs-csi-role"
+        "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-datadog-cluster-role",
+        "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-datadog-node-role",
+        "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-datadog-ebs-csi-role"
       ]
     },
     {
@@ -125,7 +125,7 @@
         "iam:AttachRolePolicy",
         "iam:DetachRolePolicy"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-stages-cluster-role",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-datadog-cluster-role",
       "Condition": {
         "ArnEquals": {
           "iam:PolicyARN": [
@@ -140,7 +140,7 @@
         "iam:AttachRolePolicy",
         "iam:DetachRolePolicy"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-stages-node-role",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-datadog-node-role",
       "Condition": {
         "ArnEquals": {
           "iam:PolicyARN": [
@@ -157,7 +157,7 @@
         "iam:AttachRolePolicy",
         "iam:DetachRolePolicy"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-stages-ebs-csi-role",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/pathnex-eks-datadog-ebs-csi-role",
       "Condition": {
         "ArnEquals": {
           "iam:PolicyARN": [
@@ -210,8 +210,8 @@
         "s3:PutObject"
       ],
       "Resource": [
-        "arn:aws:s3:::STATE_BUCKET/pathnex/stages/state/*/terraform.tfstate",
-        "arn:aws:s3:::STATE_BUCKET/pathnex/stages/plans/*"
+        "arn:aws:s3:::STATE_BUCKET/pathnex/datadog/state/*/terraform.tfstate",
+        "arn:aws:s3:::STATE_BUCKET/pathnex/datadog/plans/*"
       ]
     },
     {
@@ -221,7 +221,7 @@
         "s3:PutObject",
         "s3:DeleteObject"
       ],
-      "Resource": "arn:aws:s3:::STATE_BUCKET/pathnex/stages/state/*/terraform.tfstate.tflock"
+      "Resource": "arn:aws:s3:::STATE_BUCKET/pathnex/datadog/state/*/terraform.tfstate.tflock"
     },
     {
       "Effect": "Allow",
@@ -232,7 +232,7 @@
       "Resource": "arn:aws:ec2:ap-south-1:ACCOUNT_ID:launch-template/*",
       "Condition": {
         "StringEquals": {
-          "aws:RequestTag/Lab": "pathnex-eks-stages"
+          "aws:RequestTag/Lab": "pathnex-eks-datadog"
         }
       }
     },
@@ -247,7 +247,7 @@
       "Resource": "arn:aws:ec2:ap-south-1:ACCOUNT_ID:launch-template/*",
       "Condition": {
         "StringEquals": {
-          "ec2:ResourceTag/Lab": "pathnex-eks-stages"
+          "ec2:ResourceTag/Lab": "pathnex-eks-datadog"
         }
       }
     }

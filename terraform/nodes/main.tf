@@ -15,7 +15,7 @@ resource "aws_launch_template" "worker" {
 
 resource "aws_eks_node_group" "pathnex-NG" {
   cluster_name    = var.cluster_name
-  node_group_name = "pathnex-stages-ng"
+  node_group_name = "pathnex-datadog-ng"
 
   node_role_arn = data.aws_iam_role.lab.arn
 
