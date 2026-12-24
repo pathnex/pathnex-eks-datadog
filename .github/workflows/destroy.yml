@@ -1,0 +1,182 @@
+name: Destroy the EKS lab
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type pathnex-eks-stages to remove this lab
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pathnex-stages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  EKS_CLUSTER_NAME: pathnex-eks-stages
+  PATHNEX_NAMESPACE: pathnex
+  PATHNEX_MONITORING_NAMESPACE: pathnex-monitoring
+  PATHNEX_GRAFANA_NODE_PORT: '30080'
+  PATHNEX_APP_NODE_PORT: '30081'
+
+jobs:
+  confirm:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    environment: destroy
+    steps:
+      - env:
+          CONFIRM: ${{ inputs.confirmation }}
+        run: test "$CONFIRM" = "$EKS_CLUSTER_NAME"
+
+  guard:
+    name: Check load balancers and ingresses
+    needs: confirm
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+        with:
+          cleanup: 'true'
+      - uses: ./.github/actions/terraform
+        if: steps.kube.outputs.present == 'true'
+        env:
+          COMPONENT: cluster
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
+      - name: Check load balancers and ingresses
+        if: steps.kube.outputs.present == 'true'
+        run: |
+          terraform -chdir=terraform/cluster state list -id="$EKS_CLUSTER_NAME" | grep -Fx aws_eks_cluster.pathnex
+          bash ci/check-cleanup.sh
+
+  datadog:
+    name: Remove Datadog
+    needs: guard
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+        with:
+          cleanup: 'true'
+      - name: Remove Datadog
+        if: steps.kube.outputs.present == 'true'
+        run: |
+          bash ci/remove-datadog.sh
+          kubectl -n pathnex-monitoring delete svc pathnex-grafana-nodeport --ignore-not-found
+          helm uninstall grafana -n pathnex-monitoring --ignore-not-found --wait --timeout 10m
+
+  prometheus:
+    name: Remove pathnex-monitoring
+    needs: datadog
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+        with:
+          cleanup: 'true'
+      - name: Remove pathnex-monitoring
+        if: steps.kube.outputs.present == 'true'
+        run: |
+          helm uninstall pathnex-monitoring -n pathnex-monitoring --ignore-not-found --wait --timeout 10m
+
+  app:
+    name: Remove pathnex
+    needs: prometheus
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+        with:
+          cleanup: 'true'
+      - name: Remove pathnex
+        if: steps.kube.outputs.present == 'true'
+        run: |
+          helm uninstall pathnex -n pathnex --ignore-not-found --wait --timeout 10m
+
+  access:
+    name: Destroy Kubernetes access
+    needs: app
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: access
+      operation: destroy
+
+  addons:
+    name: Destroy EKS add-ons
+    needs: access
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: addons
+      operation: destroy
+
+  nodes:
+    name: Destroy Worker node group
+    needs: addons
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: nodes
+      operation: destroy
+
+  cluster:
+    name: Destroy EKS cluster
+    needs: nodes
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: cluster
+      operation: destroy
+
+  iam:
+    name: Destroy IAM roles
+    needs: cluster
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: iam
+      operation: destroy
+
+  verify:
+    name: Verify cluster removal
+    needs: iam
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: aws eks wait cluster-deleted --name "$EKS_CLUSTER_NAME"

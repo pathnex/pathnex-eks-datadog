@@ -1,0 +1,314 @@
+name: Deploy the EKS lab
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [identity, deploy]
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: pathnex-stages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  EKS_CLUSTER_NAME: pathnex-eks-stages
+  PATHNEX_NAMESPACE: pathnex
+  PATHNEX_APP_NODE_PORT: '30081'
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s pathnex -v
+
+  validate:
+    name: Terraform and Helm validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.5
+      - run: |
+          terraform fmt -check -recursive
+          for dir in terraform/*; do
+            terraform -chdir="$dir" init -backend=false
+            terraform -chdir="$dir" validate
+          done
+          helm lint deploy/pathnex
+          helm repo add datadog https://helm.datadoghq.com
+          helm template datadog datadog/datadog --version 3.276.0 -n datadog -f deploy/datadog/values.yaml --set datadog.clusterName="$EKS_CLUSTER_NAME" >/dev/null
+
+  security:
+    name: Source and infrastructure scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scanners: secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+
+  identity:
+    name: Verify AWS identity
+    needs: [test, validate, security]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: aws sts get-caller-identity
+      - if: inputs.operation == 'deploy'
+        env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+        run: test -n "$DD_API_KEY"
+
+  build:
+    name: Docker build
+    needs: identity
+    if: inputs.operation != 'identity'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker build -t lab:local pathnex
+          docker save lab:local -o image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ github.run_attempt }}
+          path: image.tar
+          retention-days: 1
+        id: upload
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+
+  image_scan:
+    name: Container vulnerability scan
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+      - run: docker load -i image.tar
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: lab:local
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+
+  publish:
+    name: Publish image to GHCR
+    needs: [build, image_scan]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: push
+        env:
+          USERNAME: ${{ secrets.PATHNEX_REGISTRY_USER }}
+          TOKEN: ${{ secrets.PATHNEX_REGISTRY_TOKEN }}
+        run: |
+          : "${USERNAME:?Set PATHNEX_REGISTRY_USER}" "${TOKEN:?Set PATHNEX_REGISTRY_TOKEN}"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/pathnex"
+          docker load -i image.tar
+          docker tag lab:local "$image:$GITHUB_SHA"
+          docker push "$image:$GITHUB_SHA"
+          digest=$(docker buildx imagetools inspect "$image:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  iam:
+    name: Provision IAM roles
+    needs: publish
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: iam
+      operation: apply
+
+  cluster:
+    name: Provision EKS cluster
+    needs: iam
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: cluster
+      operation: apply
+
+  nodes:
+    name: Provision Worker node group
+    needs: cluster
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: nodes
+      operation: apply
+
+  addons:
+    name: Provision EKS add-ons
+    needs: nodes
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: addons
+      operation: apply
+
+  access:
+    name: Provision Kubernetes access
+    needs: addons
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      component: access
+      operation: apply
+
+  ready:
+    name: Verify cluster
+    needs: access
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+      - name: Verify cluster
+        run: |
+          kubectl wait --for=condition=Ready nodes --all --timeout=5m
+          kubectl get nodes
+
+  app:
+    name: Deploy application
+    needs: [ready, publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+      - name: Deploy application
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+          PATHNEX_REGISTRY_USER: ${{ secrets.PATHNEX_REGISTRY_USER }}
+          PATHNEX_REGISTRY_TOKEN: ${{ secrets.PATHNEX_REGISTRY_TOKEN }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          bash ci/deploy-application.sh
+
+  check_app:
+    name: Verify application
+    needs: app
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+      - name: Verify application
+        run: |
+          kubectl -n pathnex rollout status deployment/pathnex --timeout=3m
+
+  datadog:
+    name: Install and verify Datadog
+    needs: check_app
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/datadog.yml
+    secrets:
+      DD_API_KEY: ${{ secrets.DD_API_KEY }}
+
+  expose_app:
+    name: Expose application
+    needs: check_app
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+      - name: Expose application
+        env:
+          PATHNEX_APP_SOURCE_CIDR: ${{ vars.PATHNEX_APP_SOURCE_CIDR }}
+        run: |
+          bash ci/expose-application.sh
+
+  smoke:
+    name: Smoke tests
+    needs: [expose_app, datadog]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+        id: kube
+      - name: Smoke tests
+        run: |
+          bash ci/smoke.sh
+
+  summary:
+    name: Deployment summary
+    needs: [smoke, publish]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          echo "### $EKS_CLUSTER_NAME in $AWS_REGION" >> "$GITHUB_STEP_SUMMARY"
+          echo "Image $DIGEST passed smoke tests. API port 30081 and Datadog Agent verified." >> "$GITHUB_STEP_SUMMARY"

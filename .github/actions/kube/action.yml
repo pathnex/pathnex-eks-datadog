@@ -1,0 +1,38 @@
+name: Connect to the lab cluster
+description: Use temporary credentials for this job only
+inputs:
+  cleanup:
+    description: Allow a missing cluster during cleanup
+    default: 'false'
+outputs:
+  present:
+    description: Cluster exists
+    value: ${{ steps.connect.outputs.present }}
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ env.AWS_ROLE_ARN }}
+        aws-region: ap-south-1
+    - uses: azure/setup-helm@v4
+      with:
+        version: v3.17.3
+    - uses: azure/setup-kubectl@v4
+      with:
+        version: v1.35.0
+    - id: connect
+      shell: bash
+      env:
+        CLEANUP: ${{ inputs.cleanup }}
+      run: |
+        if ! result=$(aws eks describe-cluster --name "$EKS_CLUSTER_NAME" 2>&1); then
+          if [[ "$CLEANUP" == true && "$result" == *ResourceNotFoundException* ]]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$result" >&2
+          exit 1
+        fi
+        aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME"
+        echo "present=true" >> "$GITHUB_OUTPUT"

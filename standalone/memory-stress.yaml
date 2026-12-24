@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: memory-stress
+  namespace: monitoring-lab
+spec:
+  activeDeadlineSeconds: 360
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: memory-stress
+          image: python:3.13-alpine
+          command: ["python", "-c", "import time; data = bytearray(128 * 1024 * 1024); time.sleep(300)"]
+          resources:
+            requests: {cpu: 100m, memory: 160Mi}
+            limits: {cpu: 500m, memory: 192Mi}

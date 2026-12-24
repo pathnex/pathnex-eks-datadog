@@ -1,0 +1,64 @@
+name: Terraform component
+on:
+  workflow_call:
+    inputs:
+      component:
+        required: true
+        type: string
+      operation:
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+env:
+  AWS_REGION: ap-south-1
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+  TF_VAR_viewer_arn: ${{ vars.LAB_VIEWER_ARN }}
+  COMPONENT: ${{ inputs.component }}
+  OPERATION: ${{ inputs.operation }}
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+      key: ${{ steps.plan.outputs.key }}
+      checksum: ${{ steps.plan.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/terraform
+      - id: plan
+        run: bash ci/plan.sh
+
+  apply:
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
+    environment: ${{ inputs.operation }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/terraform
+        with:
+          plan_key: ${{ needs.plan.outputs.key }}
+          checksum: ${{ needs.plan.outputs.checksum }}
+      - run: terraform -chdir="terraform/$COMPONENT" apply -lock-timeout=5m saved.tfplan
+
+  complete:
+    needs: [plan, apply]
+    if: "!cancelled()"
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          CHANGE: ${{ needs.plan.outputs.changed }}
+          RESULT: ${{ needs.apply.result }}
+        run: |
+          test "$PLAN" = success
+          [[ "$CHANGE" == false || "$RESULT" == success ]]
+          echo "Completed $COMPONENT ($OPERATION)" >> "$GITHUB_STEP_SUMMARY"

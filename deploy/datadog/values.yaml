@@ -1,0 +1,21 @@
+datadog:
+  autoscaling:
+    workload:
+      enabled: false
+  operator:
+    enabled: false
+  apm:
+    socketEnabled: false
+    portEnabled: false
+  apiKeyExistingSecret: datadog-secret
+  tags:
+    - env:training
+  containerIncludeLogs: "kube_namespace:^pathnex$"
+  containerExcludeLogs: "kube_namespace:.*"
+  logs:
+    enabled: true
+    containerCollectAll: true
+  kubeStateMetricsCore:
+    enabled: true
+clusterAgent:
+  enabled: true

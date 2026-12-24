@@ -1,0 +1,68 @@
+name: Datadog on existing EKS
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [check, install, remove]
+        required: true
+  workflow_call:
+    secrets:
+      DD_API_KEY:
+        required: true
+permissions:
+  contents: read
+  id-token: write
+env:
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  AWS_REGION: ap-south-1
+  EKS_CLUSTER_NAME: pathnex-eks-stages
+  DD_SITE: ${{ vars.DD_SITE || 'datadoghq.com' }}
+concurrency:
+  group: ${{ github.workflow == 'Datadog on existing EKS' && 'pathnex-stages' || 'datadog-child' }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+      - run: |
+          aws sts get-caller-identity
+          kubectl get nodes -o wide
+          kubectl get pods -A
+          if [[ "${{ inputs.operation }}" != remove ]]; then
+            kubectl -n pathnex rollout status deployment/pathnex --timeout=2m
+          fi
+  install:
+    needs: check
+    if: inputs.operation != 'check' && inputs.operation != 'remove'
+    environment: apply
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+      - env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+        run: bash ci/deploy-datadog.sh
+  verify:
+    needs: install
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+      - run: |
+          kubectl -n datadog rollout status daemonset/datadog --timeout=5m
+          kubectl -n datadog rollout status deployment/datadog-cluster-agent --timeout=5m
+          kubectl -n datadog exec daemonset/datadog -c agent -- agent health
+          kubectl get --raw '/api/v1/namespaces/pathnex/services/http:pathnex:http/proxy/readyz' | jq -e '.status == "ok"'
+  remove:
+    needs: check
+    if: inputs.operation == 'remove'
+    environment: destroy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kube
+      - run: bash ci/remove-datadog.sh

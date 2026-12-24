@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: memory-stress
-  namespace: monitoring-lab
+  namespace: pathnex
 spec:
   activeDeadlineSeconds: 360
   ttlSecondsAfterFinished: 300
