@@ -2,7 +2,7 @@
 
 Deploy a Python API, find a failed HTTP request in Datadog, and compare CPU and memory usage during controlled five-minute tests. All classroom exercises run from GitHub Actions.
 
-This independent lab creates **pathnex-eks-datadog** in Mumbai with one **t3a.small Spot** worker and a 20 GiB encrypted gp3 root disk. Use an AWS account with a default VPC and public subnets in at least two availability zones. Use one deployment per AWS account in this region. EKS, EC2, storage and Datadog ingestion can incur charges. A second running cluster adds separate costs.
+This independent lab creates **pathnex-eks-datadog** in Mumbai with one **c7i-flex.large Spot** worker and a 20 GiB encrypted gp3 root disk. Use an AWS account with a default VPC and public subnets in at least two availability zones. Use one deployment per AWS account in this region. EKS, EC2, storage and Datadog ingestion can incur charges. A second running cluster adds separate costs.
 
 The S3 bucket and AWS OIDC provider can be reused. Create a dedicated role for this GitHub repository. The five Terraform components use separate keys under `pathnex/datadog/state/`. Reviewed plans use `pathnex/datadog/plans/`. No other project needs changes. The optional standalone directory is a separate local exercise with its own infrastructure. Skip it during this class.
 

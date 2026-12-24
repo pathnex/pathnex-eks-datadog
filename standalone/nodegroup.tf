@@ -22,7 +22,7 @@ resource "aws_eks_node_group" "pathnex-NG" {
 
   ami_type       = "AL2023_x86_64_STANDARD"
   capacity_type  = "SPOT"
-  instance_types = ["t3a.small"]
+  instance_types = ["c7i-flex.large"]
 
   launch_template {
     id      = aws_launch_template.worker.id
