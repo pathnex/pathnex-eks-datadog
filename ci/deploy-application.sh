@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
-digest=$IMAGE_DIGEST
-[[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-image="${IMAGE}@$digest"
+repository=$(printf '%s' "${IMAGE:-}" | tr '[:upper:]' '[:lower:]')
+if [[ ! "$repository" =~ ^ghcr[.]io/[a-z0-9._-]+/[a-z0-9._-]+/pathnex$ ]]; then
+  echo "Missing or invalid GHCR image name. Check the workflow IMAGE variable." >&2
+  exit 1
+fi
+if [[ ! "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  echo "Missing or invalid image digest from the publish job." >&2
+  exit 1
+fi
+image="$repository@$IMAGE_DIGEST"
 registry_auth_file="$(mktemp)"
 trap 'rm -f "$registry_auth_file"' EXIT
 auth=$(printf '%s:%s' "$PATHNEX_REGISTRY_USER" "$PATHNEX_REGISTRY_TOKEN" | base64 | tr -d '\n')

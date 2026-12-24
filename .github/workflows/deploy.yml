@@ -15,6 +15,7 @@ concurrency:
 
 env:
   AWS_REGION: ap-south-1
+  IMAGE: ghcr.io/${{ github.repository }}/pathnex
   AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
   EKS_CLUSTER_NAME: pathnex-eks-datadog
   PATHNEX_NAMESPACE: pathnex
@@ -125,7 +126,6 @@ jobs:
       actions: read
       packages: write
     outputs:
-      image: ${{ steps.push.outputs.image }}
       digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/download-artifact@v7
@@ -143,13 +143,12 @@ jobs:
           TOKEN: ${{ secrets.PATHNEX_REGISTRY_TOKEN }}
         run: |
           : "${USERNAME:?Set PATHNEX_REGISTRY_USER}" "${TOKEN:?Set PATHNEX_REGISTRY_TOKEN}"
-          image="ghcr.io/${GITHUB_REPOSITORY,,}/pathnex"
+          image="${IMAGE,,}"
           docker load -i image.tar
           docker tag lab:local "$image:$GITHUB_SHA"
           docker push "$image:$GITHUB_SHA"
           digest=$(docker buildx imagetools inspect "$image:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
   iam:
@@ -246,7 +245,6 @@ jobs:
         id: kube
       - name: Deploy application
         env:
-          IMAGE: ${{ needs.publish.outputs.image }}
           IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
           PATHNEX_REGISTRY_USER: ${{ secrets.PATHNEX_REGISTRY_USER }}
           PATHNEX_REGISTRY_TOKEN: ${{ secrets.PATHNEX_REGISTRY_TOKEN }}
